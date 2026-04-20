@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>From 10 Seconds to Sub-1-Second: A Case Study in AI-Assisted Performance Engineering</title>
+    <style>
+        :root {
+            --bg: #0b1221;
+            --surface: #131b2e;
+            --surface-hi: #1a2340;
+            --border: #2d3656;
+            --border-hi: #4a5580;
+            --text: #e4e8f3;
+            --text-muted: #8b95b0;
+            --text-dim: #5a6482;
+
+            --accent: #38bdf8;
+            --accent-dim: #0ea5e9;
+            --green: #4ade80;
+            --red: #f87171;
+            --orange: #fb923c;
+            --purple: #a78bfa;
+
+            /* Architecture palette */
+            --person: #08427b;
+            --person-bg: #0d4e8f;
+            --system-ext: #999999;
+            --system-ext-bg: #8b8b8b;
+            --system: #1168bd;
+            --system-bg: #438dd5;
+            --container: #438dd5;
+            --container-bg: #4a7fc1;
+            --component: #85bbf0;
+            --component-bg: #a3c9f1;
+            --db: #3f51b5;
+            --db-bg: #5c6bc0;
+            --optimized: #1e8e3e;
+            --optimized-bg: #27ae5f;
+            --legacy: #c5221f;
+            --legacy-bg: #ea4335;
+            --arrow: #4a5580;
+            --arrow-hi: #8b95b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+        }
+
+        /* ============ HERO ============ */
+        .hero {
+            background: linear-gradient(135deg, #0b1221 0%, #1e3a5f 50%, #0b1221 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 80px 24px 60px;
+            text-align: center;
+        }
+
+        .hero-badge {
+            display: inline-block;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            color: var(--accent);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 6px 16px;
+            border-radius: 20px;
+            margin-bottom: 24px;
+            letter-spacing: 0.5px;
+        }
+
+        .hero h1 {
+            font-size: clamp(28px, 5vw, 48px);
+            font-weight: 800;
+            line-height: 1.2;
+            max-width: 820px;
+            margin: 0 auto 20px;
+        }
+
+        .hero h1 .highlight {
+            background: linear-gradient(90deg, var(--accent), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-sub {
+            font-size: 18px;
+            color: var(--text-muted);
+            max-width: 680px;
+            margin: 0 auto;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            gap: 48px;
+            margin-top: 48px;
+            flex-wrap: wrap;
+        }
+
+        .stat { text-align: center; }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .stat-value.red { color: var(--red); }
+        .stat-value.green { color: var(--green); }
+        .stat-value.accent { color: var(--accent); }
+        .stat-value.purple { color: var(--purple); }
+        .stat-value.orange { color: var(--orange); }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        .container-wide {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        section {
+            padding: 64px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h2 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        h2 .num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent);
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .section-sub {
+            color: var(--text-muted);
+            font-size: 15px;
+            margin-bottom: 32px;
+        }
+
+        h3 {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 28px 0 12px;
+            color: var(--accent);
+        }
+
+        p { margin: 12px 0; }
+
+        .prompt-box {
+            background: var(--surface);
+            border-left: 3px solid var(--accent);
+            padding: 16px 20px;
+            border-radius: 0 8px 8px 0;
+            margin: 16px 0;
+            font-style: italic;
+            color: var(--text-muted);
+            font-size: 15px;
+        }
+
+        .prompt-box::before {
+            content: 'PROMPT';
+            display: block;
+            font-style: normal;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .takeaway {
+            background: rgba(74, 222, 128, 0.08);
+            border-left: 3px solid var(--green);
+            padding: 16px 20px;
+            border-radius: 0 8px 8px 0;
+            margin: 20px 0;
+            font-size: 15px;
+        }
+
+        .takeaway::before {
+            content: 'KEY TAKEAWAY';
+            display: block;
+            font-style: normal;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--green);
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        ul { padding-left: 20px; margin: 12px 0; }
+        li { margin: 8px 0; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            font-size: 14px;
+        }
+
+        th {
+            background: var(--surface);
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            border-bottom: 2px solid var(--border);
+        }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        tr:hover td {
+            background: rgba(56, 189, 248, 0.03);
+        }
+
+        .opt-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin: 16px 0;
+        }
+
+        .opt-card h4 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .opt-card h4 .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-query { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+        .badge-perf { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
+        .badge-io { background: rgba(251, 146, 60, 0.15); color: var(--orange); }
+
+        .opt-card p {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .debug-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin: 20px 0;
+        }
+
+        .debug-card h4 {
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--red);
+        }
+
+        .lesson-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .lesson-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 24px;
+        }
+
+        .lesson-card .num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            background: rgba(167, 139, 250, 0.15);
+            color: var(--purple);
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .lesson-card h4 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .lesson-card p {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .closing-card {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(167, 139, 250, 0.08));
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 28px;
+            margin: 28px 0 8px;
+        }
+
+        .closing-card ol {
+            padding-left: 20px;
+            margin-top: 12px;
+        }
+
+        .closing-card li {
+            margin: 12px 0;
+        }
+
+        .closing-card li strong {
+            color: var(--accent);
+        }
+
+        /* ============ ARCHITECTURE SECTION ============ */
+        .arch-wrapper {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 28px;
+            margin-top: 24px;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 18px;
+            flex-wrap: wrap;
+            margin: 20px 0 24px;
+            padding: 14px;
+            background: var(--surface-hi);
+            border-radius: 8px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .legend-swatch {
+            width: 14px; height: 14px;
+            border-radius: 3px;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 10px 18px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .tab.active {
+            color: var(--text);
+            border-bottom-color: var(--accent);
+        }
+
+        .tab:hover { color: var(--text); }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .node {
+            border: 2px solid var(--border-hi);
+            border-radius: 6px;
+            padding: 12px 14px;
+            text-align: center;
+            color: white;
+            font-size: 13px;
+            position: relative;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            transition: all 0.2s ease;
+        }
+
+        .node:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+        }
+
+        .node .type-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 600;
+            opacity: 0.75;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .node .name {
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .node .tech {
+            font-size: 11px;
+            opacity: 0.8;
+            font-style: italic;
+        }
+
+        .node .desc {
+            font-size: 11px;
+            margin-top: 6px;
+            opacity: 0.9;
+            line-height: 1.4;
+        }
+
+        .node-person { background: var(--person-bg); border-color: var(--person); }
+        .node-system-ext { background: var(--system-ext-bg); border-color: var(--system-ext); }
+        .node-container { background: var(--container-bg); border-color: var(--container); }
+        .node-component { background: var(--component-bg); border-color: var(--component); color: #0b1221; }
+        .node-db {
+            background: var(--db-bg);
+            border-color: var(--db);
+            border-radius: 6px 6px 30px 30px / 6px 6px 14px 14px;
+            padding-bottom: 20px;
+        }
+
+        .node-optimized {
+            border-color: var(--optimized) !important;
+            box-shadow: 0 0 0 2px var(--optimized-bg), 0 4px 12px rgba(39,174,95,0.3);
+        }
+
+        .node-legacy {
+            border-color: var(--legacy) !important;
+            box-shadow: 0 0 0 2px rgba(234,67,53,0.4);
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            align-items: stretch;
+            flex-wrap: wrap;
+        }
+
+        .flow-column {
+            flex: 1;
+            min-width: 220px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .flow-column-header {
+            text-align: center;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .boundary {
+            border: 2px dashed var(--border-hi);
+            border-radius: 12px;
+            padding: 24px;
+            margin: 12px 0;
+            position: relative;
+        }
+
+        .boundary-label {
+            position: absolute;
+            top: -11px;
+            left: 16px;
+            background: var(--bg);
+            padding: 0 10px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .svg-wrapper {
+            position: relative;
+            width: 100%;
+            overflow: visible;
+        }
+
+        .svg-wrapper svg {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        /* ARROW ANIMATIONS */
+        @keyframes flow {
+            0%   { stroke-dashoffset: 30; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        .flow-arrow {
+            stroke-dasharray: 8 4;
+            stroke-dashoffset: 30;
+            animation: flow 1.5s linear infinite;
+        }
+
+        .flow-arrow-slow {
+            stroke-dasharray: 6 6;
+            stroke-dashoffset: 24;
+            animation: flow 2.5s linear infinite;
+        }
+
+        .flow-arrow-green {
+            stroke: #27ae5f !important;
+            stroke-dasharray: 8 4;
+            stroke-dashoffset: 30;
+            animation: flow 1.2s linear infinite;
+        }
+
+        .data-packet {
+            fill: #38bdf8;
+            filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.8));
+        }
+
+        .data-packet-green { fill: #4ade80; filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.8)); }
+
+        @keyframes arrow-bounce {
+            0%, 100% { transform: translateY(0); opacity: 0.6; }
+            50%      { transform: translateY(6px); opacity: 1; }
+        }
+
+        .flow-connector {
+            text-align: center;
+            color: var(--accent);
+            font-size: 18px;
+            padding: 8px 0;
+            animation: arrow-bounce 1.6s ease-in-out infinite;
+            font-weight: 700;
+        }
+
+        /* Comparison cards */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-top: 24px;
+        }
+
+        @media (max-width: 820px) {
+            .comparison { grid-template-columns: 1fr; }
+        }
+
+        .comparison-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .comparison-card.legacy { border-color: rgba(234,67,53,0.4); }
+        .comparison-card.optimized { border-color: rgba(39,174,95,0.4); }
+
+        .comparison-card h3 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .comparison-card.legacy h3 { color: #ff8a80; }
+        .comparison-card.optimized h3 { color: #81c995; }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 13px;
+            border-bottom: 1px dashed var(--border);
+            gap: 12px;
+        }
+
+        .metric-row:last-child { border-bottom: none; }
+
+        .metric-label { color: var(--text-muted); }
+
+        .metric-value {
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            text-align: right;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 40px 24px;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        @media (max-width: 640px) {
+            .stats-bar { gap: 24px; }
+            .stat-value { font-size: 28px; }
+            section { padding: 40px 0; }
+            h2 { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ============ HERO ============ -->
+<div class="hero">
+    <div class="hero-badge">ENGINEERING CASE STUDY</div>
+    <h1>From <span class="highlight">10 Seconds</span> to Sub-1-Second</h1>
+    <p class="hero-sub">How treating an AI assistant as a senior pair programmer turned a months-old performance backlog into two fully optimized APIs — with interactive architecture diagrams and every prompt that shaped the work.</p>
+    <div class="stats-bar">
+        <div class="stat">
+            <div class="stat-value red">10-12s</div>
+            <div class="stat-label">Before</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" style="color: var(--text-muted); font-size: 24px;">&rarr;</div>
+            <div class="stat-label">&nbsp;</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value green">&lt;1s</div>
+            <div class="stat-label">After</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value purple">2 APIs</div>
+            <div class="stat-label">Optimized</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value orange">40&rarr;5</div>
+            <div class="stat-label">Queries (2nd API)</div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+
+<!-- ============ PROBLEM ============ -->
+<section>
+    <h2>The Problem</h2>
+    <p>A production REST API was responding in <strong>10&ndash;12 seconds</strong>. The endpoint powered a high-traffic discovery flow on mobile and web &mdash; every second of latency directly impacted conversion. The &ldquo;fix it&rdquo; backlog had been growing for months because nobody had time to do a deep performance audit.</p>
+    <p>I decided to try something different: use an AI assistant as a pair programmer for the entire engagement &mdash; analysis, planning, implementation, and debugging. This is what happened.</p>
+</section>
+
+<!-- ============ APPROACH ============ -->
+<section>
+    <h2>The Approach: AI as a Pair Programmer</h2>
+    <p>Instead of treating AI as a &ldquo;complete this snippet&rdquo; tool, I treated it as a senior engineer who walked into the codebase for the first time. The workflow had six stages, each driven by a specific kind of prompt.</p>
+</section>
+
+<!-- ============ STAGE 1 ============ -->
+<section>
+    <h2><span class="num">1</span> Deep Analysis</h2>
+
+    <h3>The Prompt That Worked</h3>
+    <div class="prompt-box">"Analyze this API. It's taking 8 to 10 seconds as a response time. If you wanted to build the same thing, how would you build it?"</div>
+
+    <h3>Why This Framing Mattered</h3>
+    <p>By asking <em>&ldquo;how would you build it?&rdquo;</em> instead of <em>&ldquo;fix this,&rdquo;</em> I forced the AI into architectural thinking. It traced the full request lifecycle, mapped every database query, identified every external dependency, and produced a structured report.</p>
+
+    <h3>What Came Back</h3>
+    <ul>
+        <li>A complete call-chain trace across multiple files</li>
+        <li>A map of every database query the endpoint triggered (over a dozen in worst-case scenarios)</li>
+        <li>Identification of about <strong>twenty distinct bottlenecks</strong>, including:
+            <ul>
+                <li>A duplicate database query that re-ran the same SELECT just to change sort order</li>
+                <li>All filtering happening in application code <em>after</em> fetching every row</li>
+                <li>No caching on a public, deterministic endpoint</li>
+                <li>Configuration data being re-expanded on every single request</li>
+                <li>Over a thousand redundant log statements per request, each serializing large objects</li>
+            </ul>
+        </li>
+    </ul>
+
+    <div class="takeaway">
+        The most valuable output wasn't code. It was the systematic analysis &mdash; the kind of audit that would have taken a senior engineer several hours of manual profiling. The AI did it in minutes because it could read every file in the call chain without context-switching fatigue.
+    </div>
+</section>
+
+<!-- ============ STAGE 2 ============ -->
+<section>
+    <h2><span class="num">2</span> Structured Planning</h2>
+
+    <h3>The Prompt That Worked</h3>
+    <div class="prompt-box">"In-place optimization plan &mdash; keep the current stack and files, but restructure queries, add caching and indexes to get the response time under ~500ms."</div>
+
+    <h3>Why This Framing Mattered</h3>
+    <p>&ldquo;In-place&rdquo; prevented the AI from suggesting a rewrite. &ldquo;Under 500ms&rdquo; gave it a measurable target. &ldquo;Plan&rdquo; forced it to break the work into shippable phases instead of producing one giant patch.</p>
+
+    <table>
+        <thead>
+            <tr><th>Phase</th><th>Change</th><th>Expected Impact</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>0</td><td>Per-stage timing instrumentation</td><td>Measure before cutting</td></tr>
+            <tr><td>1</td><td>Database indexes on hot query paths</td><td>3&ndash;5s reduction</td></tr>
+            <tr><td>2</td><td>Eliminate duplicate queries and lazy loads</td><td>1&ndash;2s reduction</td></tr>
+            <tr><td>3</td><td>Push filters into SQL + database-level pagination</td><td>1&ndash;2s reduction</td></tr>
+            <tr><td>4</td><td>Response cache on the deterministic endpoint</td><td>~10s &rarr; ~50ms on cache hit</td></tr>
+            <tr><td>5</td><td>Configuration memoization + loop optimizations</td><td>100&ndash;300ms reduction</td></tr>
+        </tbody>
+    </table>
+
+    <div class="takeaway">
+        Each phase was independently shippable and independently measurable. No big-bang rewrite. Each phase could be deployed, validated, and rolled back in isolation.
+    </div>
+</section>
+</div>
+
+<!-- ============ ARCHITECTURE (WIDE) ============ -->
+<section style="background: rgba(131, 187, 240, 0.03);">
+<div class="container-wide">
+    <h2 style="justify-content: center;"><span class="num">3</span> The Architecture</h2>
+    <p class="section-sub" style="text-align: center;">Interactive C4-style diagrams showing the system from users down to individual queries. Click a tab and watch the data flow.</p>
+
+    <div class="arch-wrapper">
+        <div class="legend">
+            <div class="legend-item"><span class="legend-swatch" style="background: var(--person-bg); border-color: var(--person);"></span>Person</div>
+            <div class="legend-item"><span class="legend-swatch" style="background: var(--system-ext-bg); border-color: var(--system-ext);"></span>External</div>
+            <div class="legend-item"><span class="legend-swatch" style="background: var(--container-bg); border-color: var(--container);"></span>Container</div>
+            <div class="legend-item"><span class="legend-swatch" style="background: var(--component-bg); border-color: var(--component);"></span>Component</div>
+            <div class="legend-item"><span class="legend-swatch" style="background: var(--db-bg); border-color: var(--db);"></span>Database</div>
+            <div class="legend-item"><span class="legend-swatch" style="background: #27ae5f; border-color: #1e8e3e;"></span>Optimized</div>
+            <div class="legend-item"><span class="legend-swatch" style="background: #ea4335; border-color: #c5221f;"></span>Legacy</div>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="showTab(event, 'system-context')">System Context</div>
+            <div class="tab" onclick="showTab(event, 'container-view')">Container View</div>
+            <div class="tab" onclick="showTab(event, 'api1-flow')">API 1 — Flow</div>
+            <div class="tab" onclick="showTab(event, 'api2-flow')">API 2 — Legacy vs Optimized</div>
+        </div>
+
+        <!-- SYSTEM CONTEXT -->
+        <div class="tab-content active" id="system-context">
+            <svg viewBox="0 0 1200 600" class="svg-wrapper">
+                <defs>
+                    <marker id="ah1" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" fill="#8b95b0" />
+                    </marker>
+                </defs>
+
+                <g transform="translate(150, 40)">
+                    <rect width="220" height="90" rx="6" fill="#0d4e8f" stroke="#08427b" stroke-width="2"/>
+                    <text x="110" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[PERSON]</text>
+                    <text x="110" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Mobile User</text>
+                    <text x="110" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">iOS / Android</text>
+                    <text x="110" y="78" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Discovers and books items</text>
+                </g>
+
+                <g transform="translate(490, 40)">
+                    <rect width="220" height="90" rx="6" fill="#0d4e8f" stroke="#08427b" stroke-width="2"/>
+                    <text x="110" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[PERSON]</text>
+                    <text x="110" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Web User</text>
+                    <text x="110" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Web Browser</text>
+                    <text x="110" y="78" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Browses via web app</text>
+                </g>
+
+                <g transform="translate(830, 40)">
+                    <rect width="220" height="90" rx="6" fill="#0d4e8f" stroke="#08427b" stroke-width="2"/>
+                    <text x="110" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[PERSON]</text>
+                    <text x="110" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Platform Admin</text>
+                    <text x="110" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Back-office user</text>
+                    <text x="110" y="78" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Manages inventory</text>
+                </g>
+
+                <g transform="translate(450, 240)">
+                    <rect width="300" height="110" rx="6" fill="#438dd5" stroke="#1168bd" stroke-width="3"/>
+                    <text x="150" y="24" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[SYSTEM]</text>
+                    <text x="150" y="52" text-anchor="middle" fill="#fff" font-size="18" font-weight="800">Discovery Platform</text>
+                    <text x="150" y="72" text-anchor="middle" fill="#fff" font-size="12" font-style="italic" opacity="0.9">Web framework + ORM + relational DB</text>
+                    <text x="150" y="92" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Inventory discovery &amp; reservation</text>
+                </g>
+
+                <g transform="translate(60, 470)">
+                    <rect width="200" height="90" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="100" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[EXTERNAL]</text>
+                    <text x="100" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Auth Service</text>
+                    <text x="100" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">JWT validation</text>
+                </g>
+
+                <g transform="translate(300, 470)">
+                    <rect width="200" height="90" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="100" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[EXTERNAL]</text>
+                    <text x="100" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Cache Service</text>
+                    <text x="100" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Pre-computed data</text>
+                </g>
+
+                <g transform="translate(540, 470)">
+                    <rect width="200" height="90" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="100" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[EXTERNAL]</text>
+                    <text x="100" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">CRM Sync</text>
+                    <text x="100" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Downstream sync</text>
+                </g>
+
+                <g transform="translate(780, 470)">
+                    <rect width="200" height="90" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="100" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[EXTERNAL]</text>
+                    <text x="100" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Observability</text>
+                    <text x="100" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Traces &amp; metrics</text>
+                </g>
+
+                <g transform="translate(1000, 470)">
+                    <rect width="180" height="90" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="90" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[EXTERNAL]</text>
+                    <text x="90" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Log Aggregator</text>
+                    <text x="90" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Centralized logging</text>
+                </g>
+
+                <!-- Animated arrows -->
+                <path id="sc-u1" d="M 260 135 L 540 235" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow"/>
+                <path id="sc-u2" d="M 600 135 L 600 235" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow"/>
+                <path id="sc-u3" d="M 940 135 L 660 235" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow"/>
+
+                <path id="sc-e1" d="M 500 355 L 180 465" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow-slow"/>
+                <path id="sc-e2" d="M 540 355 L 400 465" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow-slow"/>
+                <path id="sc-e3" d="M 600 355 L 640 465" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow-slow"/>
+                <path id="sc-e4" d="M 660 355 L 880 465" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow-slow"/>
+                <path id="sc-e5" d="M 700 355 L 1080 465" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah1)" class="flow-arrow-slow"/>
+
+                <circle r="4" class="data-packet"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#sc-u1"/></animateMotion></circle>
+                <circle r="4" class="data-packet"><animateMotion dur="2s" repeatCount="indefinite" begin="0.5s"><mpath href="#sc-u2"/></animateMotion></circle>
+                <circle r="4" class="data-packet"><animateMotion dur="2s" repeatCount="indefinite" begin="1s"><mpath href="#sc-u3"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet-green"><animateMotion dur="3s" repeatCount="indefinite" begin="0.2s"><mpath href="#sc-e1"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet-green"><animateMotion dur="3s" repeatCount="indefinite" begin="0.8s"><mpath href="#sc-e2"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet-green"><animateMotion dur="3s" repeatCount="indefinite" begin="1.4s"><mpath href="#sc-e3"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet-green"><animateMotion dur="3s" repeatCount="indefinite" begin="2s"><mpath href="#sc-e4"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet-green"><animateMotion dur="3s" repeatCount="indefinite" begin="2.6s"><mpath href="#sc-e5"/></animateMotion></circle>
+            </svg>
+        </div>
+
+        <!-- CONTAINER VIEW -->
+        <div class="tab-content" id="container-view">
+            <svg viewBox="0 0 1200 650" class="svg-wrapper">
+                <defs>
+                    <marker id="ah2" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" fill="#8b95b0" />
+                    </marker>
+                </defs>
+
+                <g transform="translate(480, 20)">
+                    <rect width="240" height="70" rx="6" fill="#0d4e8f" stroke="#08427b" stroke-width="2"/>
+                    <text x="120" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[PERSON]</text>
+                    <text x="120" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Client (Mobile / Web)</text>
+                    <text x="120" y="62" text-anchor="middle" fill="#fff" font-size="11" opacity="0.85">GET requests</text>
+                </g>
+
+                <rect x="30" y="130" width="1140" height="400" rx="12" fill="none" stroke="#4a5580" stroke-width="2" stroke-dasharray="8,4"/>
+                <text x="50" y="148" fill="#8b95b0" font-size="11" font-weight="700" letter-spacing="1">DISCOVERY PLATFORM &mdash; APP CONTAINER</text>
+
+                <g transform="translate(70, 180)">
+                    <rect width="220" height="90" rx="6" fill="#4a7fc1" stroke="#1168bd" stroke-width="2"/>
+                    <text x="110" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[CONTAINER]</text>
+                    <text x="110" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">WSGI Server</text>
+                    <text x="110" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Async workers</text>
+                    <text x="110" y="78" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Process pool</text>
+                </g>
+
+                <g transform="translate(340, 180)">
+                    <rect width="220" height="90" rx="6" fill="#4a7fc1" stroke="#1168bd" stroke-width="2"/>
+                    <text x="110" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[CONTAINER]</text>
+                    <text x="110" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Web Application</text>
+                    <text x="110" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Framework + ORM</text>
+                    <text x="110" y="78" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Routes, controllers, models</text>
+                </g>
+
+                <g transform="translate(610, 180)">
+                    <rect width="220" height="90" rx="6" fill="#4a7fc1" stroke="#1168bd" stroke-width="2"/>
+                    <text x="110" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[CONTAINER]</text>
+                    <text x="110" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Telemetry</text>
+                    <text x="110" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Auto-instrumentation</text>
+                    <text x="110" y="78" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Traces &amp; metrics</text>
+                </g>
+
+                <g transform="translate(880, 180)">
+                    <rect width="220" height="90" rx="6" fill="#4a7fc1" stroke="#1168bd" stroke-width="2"/>
+                    <text x="110" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[CONTAINER]</text>
+                    <text x="110" y="45" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Async Worker</text>
+                    <text x="110" y="62" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">Task queue consumer</text>
+                    <text x="110" y="78" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Not in hot request path</text>
+                </g>
+
+                <g transform="translate(220, 380)">
+                    <path d="M 0 20 Q 0 0, 100 0 T 200 0 Q 200 0, 200 20 L 200 110 Q 200 130, 100 130 Q 0 130, 0 110 Z" fill="#5c6bc0" stroke="#3f51b5" stroke-width="2"/>
+                    <text x="100" y="25" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[CONTAINER]</text>
+                    <text x="100" y="48" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Relational DB</text>
+                    <text x="100" y="65" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">ORM layer</text>
+                    <text x="100" y="82" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Connection pool: 5</text>
+                    <text x="100" y="100" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Core business data</text>
+                </g>
+
+                <g transform="translate(510, 380)">
+                    <path d="M 0 20 Q 0 0, 100 0 T 200 0 Q 200 0, 200 20 L 200 110 Q 200 130, 100 130 Q 0 130, 0 110 Z" fill="#5c6bc0" stroke="#3f51b5" stroke-width="2"/>
+                    <text x="100" y="25" text-anchor="middle" fill="#fff" font-size="10" font-weight="600" letter-spacing="1">[CONTAINER]</text>
+                    <text x="100" y="48" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Key-Value Store</text>
+                    <text x="100" y="65" text-anchor="middle" fill="#fff" font-size="11" font-style="italic" opacity="0.85">In-memory cache</text>
+                    <text x="100" y="82" text-anchor="middle" fill="#fff" font-size="11" opacity="0.9">Session, rate limit</text>
+                </g>
+
+                <g transform="translate(800, 380)">
+                    <rect width="200" height="130" rx="6" fill="#131b2e" stroke="#27ae5f" stroke-width="2" stroke-dasharray="4,2"/>
+                    <text x="100" y="25" text-anchor="middle" fill="#81c995" font-size="10" font-weight="600" letter-spacing="1">[IN-PROCESS]</text>
+                    <text x="100" y="48" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Config Cache</text>
+                    <text x="100" y="65" text-anchor="middle" fill="#e4e8f3" font-size="11" font-style="italic" opacity="0.85">5-min TTL dict</text>
+                    <text x="100" y="82" text-anchor="middle" fill="#e4e8f3" font-size="11" opacity="0.9">Per-worker memory</text>
+                    <text x="100" y="100" text-anchor="middle" fill="#81c995" font-size="11" font-weight="700">Added in optimization</text>
+                </g>
+
+                <g transform="translate(40, 570)">
+                    <rect width="180" height="60" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="90" y="20" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">[EXTERNAL]</text>
+                    <text x="90" y="38" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Auth Service</text>
+                </g>
+
+                <g transform="translate(250, 570)">
+                    <rect width="180" height="60" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="90" y="20" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">[EXTERNAL]</text>
+                    <text x="90" y="38" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Cache Service</text>
+                </g>
+
+                <g transform="translate(770, 570)">
+                    <rect width="180" height="60" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="90" y="20" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">[EXTERNAL]</text>
+                    <text x="90" y="38" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Trace Collector</text>
+                </g>
+
+                <g transform="translate(980, 570)">
+                    <rect width="180" height="60" rx="6" fill="#8b8b8b" stroke="#666" stroke-width="2"/>
+                    <text x="90" y="20" text-anchor="middle" fill="#fff" font-size="9" font-weight="600">[EXTERNAL]</text>
+                    <text x="90" y="38" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Log Aggregator</text>
+                </g>
+
+                <path id="cv1" d="M 540 95 L 200 175" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow"/>
+                <path id="cv2" d="M 290 225 L 335 225" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow"/>
+                <path id="cv3" d="M 560 225 L 605 225" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow-slow"/>
+                <path id="cv4" d="M 420 272 L 340 375" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow"/>
+                <path id="cv5" d="M 480 272 L 580 375" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow"/>
+                <path id="cv6" d="M 540 272 L 850 375" fill="none" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow-green"/>
+
+                <path id="cv7" d="M 360 272 L 140 565" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow-slow"/>
+                <path id="cv8" d="M 400 272 L 340 565" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow-slow"/>
+                <path id="cv9" d="M 720 272 L 860 565" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow-slow"/>
+                <path id="cv10" d="M 500 272 L 1070 565" fill="none" stroke="#8b95b0" stroke-width="2" marker-end="url(#ah2)" class="flow-arrow-slow"/>
+
+                <circle r="4" class="data-packet"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#cv1"/></animateMotion></circle>
+                <circle r="4" class="data-packet"><animateMotion dur="1s" repeatCount="indefinite" begin="0.3s"><mpath href="#cv2"/></animateMotion></circle>
+                <circle r="4" class="data-packet"><animateMotion dur="1s" repeatCount="indefinite" begin="0.6s"><mpath href="#cv3"/></animateMotion></circle>
+                <circle r="4" class="data-packet"><animateMotion dur="1.5s" repeatCount="indefinite" begin="0.9s"><mpath href="#cv4"/></animateMotion></circle>
+                <circle r="4" class="data-packet"><animateMotion dur="1.5s" repeatCount="indefinite" begin="1.1s"><mpath href="#cv5"/></animateMotion></circle>
+                <circle r="4" class="data-packet-green"><animateMotion dur="1.5s" repeatCount="indefinite" begin="0.2s"><mpath href="#cv6"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet"><animateMotion dur="2.5s" repeatCount="indefinite" begin="0.4s"><mpath href="#cv7"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet"><animateMotion dur="2.5s" repeatCount="indefinite" begin="1s"><mpath href="#cv8"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet"><animateMotion dur="2.5s" repeatCount="indefinite" begin="1.6s"><mpath href="#cv9"/></animateMotion></circle>
+                <circle r="3.5" class="data-packet"><animateMotion dur="2.5s" repeatCount="indefinite" begin="2.2s"><mpath href="#cv10"/></animateMotion></circle>
+
+                <text x="730" y="445" fill="#81c995" font-size="11" font-weight="700">No DB hit (cached)</text>
+            </svg>
+        </div>
+
+        <!-- API 1 FLOW -->
+        <div class="tab-content" id="api1-flow">
+            <p class="section-sub" style="text-align: left;">Discovery endpoint with 13 filter params &mdash; city, capacity, add-ons, pagination, distance sort. After optimization: 8 queries typical, 2&ndash;3 on holiday dates.</p>
+
+            <div class="flex-row" style="align-items: flex-start;">
+                <div class="flow-column">
+                    <div class="flow-column-header">Request</div>
+                    <div class="node node-person">
+                        <span class="type-label">[PERSON]</span>
+                        <div class="name">Client</div>
+                        <div class="tech">Mobile / Web</div>
+                        <div class="desc">13 query params supported</div>
+                    </div>
+                    <div class="flow-connector">↓<div style="font-size: 10px; font-weight: 500; opacity: 0.7; margin-top: -4px;">HTTPS</div></div>
+                    <div class="node node-container">
+                        <span class="type-label">[MIDDLEWARE]</span>
+                        <div class="name">Auth Check</div>
+                        <div class="tech">JWT decode + verify</div>
+                        <div class="desc">No DB, no external HTTP</div>
+                    </div>
+                </div>
+
+                <div class="flow-column">
+                    <div class="flow-column-header">Controller</div>
+                    <div class="node node-component">
+                        <span class="type-label">[COMPONENT]</span>
+                        <div class="name">Discovery Handler</div>
+                        <div class="tech">Parses params, builds response</div>
+                    </div>
+                    <div class="flow-connector">↓<div style="font-size: 10px; font-weight: 500; opacity: 0.7; margin-top: -4px;">calls</div></div>
+                    <div class="node node-component">
+                        <span class="type-label">[HELPER]</span>
+                        <div class="name">Config Loader</div>
+                        <div class="desc">In-process 5-min cache</div>
+                    </div>
+                    <div class="node node-component">
+                        <span class="type-label">[HELPER]</span>
+                        <div class="name">Availability Batcher</div>
+                        <div class="desc">Batched slot availability</div>
+                    </div>
+                    <div class="node node-component">
+                        <span class="type-label">[HELPER]</span>
+                        <div class="name">Add-ons Batcher</div>
+                        <div class="desc">3 queries for all add-ons</div>
+                    </div>
+                </div>
+
+                <div class="flow-column">
+                    <div class="flow-column-header">Database Queries</div>
+                    <div class="node node-db">
+                        <span class="type-label">[QUERY 1]</span>
+                        <div class="name">Config lookup</div>
+                        <div class="desc">Cached &mdash; 0 DB hits on cache hit</div>
+                    </div>
+                    <div class="node node-db">
+                        <span class="type-label">[QUERY 2]</span>
+                        <div class="name">Main items + location JOIN</div>
+                        <div class="desc">WHERE filters pushed to SQL</div>
+                    </div>
+                    <div class="node node-db">
+                        <span class="type-label">[QUERY 3]</span>
+                        <div class="name">Location names (batched)</div>
+                    </div>
+                    <div class="node node-db">
+                        <span class="type-label">[QUERY 4]</span>
+                        <div class="name">Categories (batched)</div>
+                    </div>
+                    <div class="node node-db">
+                        <span class="type-label">[QUERY 5]</span>
+                        <div class="name">Bookings JOIN (batched)</div>
+                    </div>
+                    <div class="node node-db">
+                        <span class="type-label">[QUERY 6-8]</span>
+                        <div class="name">Add-ons (3 queries, batched)</div>
+                    </div>
+                </div>
+
+                <div class="flow-column">
+                    <div class="flow-column-header">External</div>
+                    <div class="node node-system-ext">
+                        <span class="type-label">[EXTERNAL]</span>
+                        <div class="name">Cache Service</div>
+                        <div class="tech">HTTP</div>
+                        <div class="desc">Only when cache=true</div>
+                    </div>
+                    <div class="flow-connector" style="font-size: 11px;">Optional path</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- API 2 FLOW -->
+        <div class="tab-content" id="api2-flow">
+            <p class="section-sub" style="text-align: left;">Authenticated detail endpoint. Original had 30&ndash;40 queries across 5 database sessions. Optimized version: ~5 queries in a single session.</p>
+
+            <div class="boundary" style="border-color: rgba(234,67,53,0.4);">
+                <span class="boundary-label" style="color: #ff8a80;">LEGACY &mdash; 30-40 QUERIES, 5 SESSIONS</span>
+                <div class="flex-row" style="align-items: flex-start; margin-top: 8px;">
+                    <div class="flow-column">
+                        <div class="flow-column-header">Sessions Opened</div>
+                        <div class="node node-component node-legacy"><span class="type-label">SESSION 1</span><div class="name">Permission Check</div><div class="desc">Helper opens own DB session</div></div>
+                        <div class="node node-component node-legacy"><span class="type-label">SESSION 2</span><div class="name">Main Session</div><div class="desc">Restriction, items, statuses, user</div></div>
+                        <div class="node node-component node-legacy"><span class="type-label">SESSION 3</span><div class="name">Daypass Status</div><div class="desc">Called N times &mdash; same params!</div></div>
+                        <div class="node node-component node-legacy"><span class="type-label">SESSION 4</span><div class="name">Occupancy Count</div><div class="desc">Raw SQL, per-item (N+1)</div></div>
+                        <div class="node node-component node-legacy"><span class="type-label">SESSION 5</span><div class="name">Config Load</div><div class="desc">On cache miss</div></div>
+                    </div>
+                    <div class="flow-column">
+                        <div class="flow-column-header">N+1 Queries</div>
+                        <div class="node node-db node-legacy"><span class="type-label">LOOP 1</span><div class="name">Bookings per item</div><div class="desc">10 items = 10 queries</div></div>
+                        <div class="node node-db node-legacy"><span class="type-label">LOOP 2</span><div class="name">Status check per item</div><div class="desc">Same result every iteration &mdash; wasted!</div></div>
+                        <div class="node node-db node-legacy"><span class="type-label">LOOP 3</span><div class="name">Occupancy per item</div><div class="desc">Only for certain types</div></div>
+                    </div>
+                    <div class="flow-column">
+                        <div class="flow-column-header">Bottlenecks</div>
+                        <div class="node" style="background: rgba(234,67,53,0.15); border-color: #ea4335;"><span class="type-label" style="color: #ff8a80;">BOTTLENECK</span><div class="name">Pool Starvation</div><div class="desc">Pool = 5 connections. 5 sessions → concurrent requests queue.</div></div>
+                        <div class="node" style="background: rgba(234,67,53,0.15); border-color: #ea4335;"><span class="type-label" style="color: #ff8a80;">BOTTLENECK</span><div class="name">Lazy Loads</div><div class="desc">Nested relationship access triggers cascade SELECTs</div></div>
+                        <div class="node" style="background: rgba(234,67,53,0.15); border-color: #ea4335;"><span class="type-label" style="color: #ff8a80;">BOTTLENECK</span><div class="name">Redundant Queries</div><div class="desc">Same user queried 2x (perm + account)</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="boundary" style="border-color: rgba(39,174,95,0.4); margin-top: 24px;">
+                <span class="boundary-label" style="color: #81c995;">OPTIMIZED &mdash; ~5 QUERIES, 1 SESSION</span>
+                <div class="flex-row" style="align-items: flex-start; margin-top: 8px;">
+                    <div class="flow-column">
+                        <div class="flow-column-header">Single Session</div>
+                        <div class="node node-component node-optimized"><span class="type-label">INLINED</span><div class="name">User + Permission</div><div class="desc">One query, checked in Python</div></div>
+                        <div class="node node-component node-optimized"><span class="type-label">INLINED</span><div class="name">Items + Location JOIN</div><div class="desc">Eager-loaded via add_columns</div></div>
+                        <div class="node node-component node-optimized"><span class="type-label">INLINED</span><div class="name">Daypass Status (once)</div><div class="desc">Outside loop &mdash; same for all</div></div>
+                        <div class="node node-component node-optimized"><span class="type-label">INLINED</span><div class="name">Batched Bookings + Occupancy</div><div class="desc">IN clause + SQL GROUP BY</div></div>
+                    </div>
+                    <div class="flow-column">
+                        <div class="flow-column-header">Batched Queries</div>
+                        <div class="node node-db node-optimized"><span class="type-label">QUERY 1</span><div class="name">Users (user + perm)</div></div>
+                        <div class="node node-db node-optimized"><span class="type-label">QUERY 2</span><div class="name">Items + Location JOIN</div></div>
+                        <div class="node node-db node-optimized"><span class="type-label">QUERY 3</span><div class="name">Bookings batched</div></div>
+                        <div class="node node-db node-optimized"><span class="type-label">QUERY 4</span><div class="name">Status check (1x)</div></div>
+                        <div class="node node-db node-optimized"><span class="type-label">QUERY 5</span><div class="name">Occupancy GROUP BY</div></div>
+                    </div>
+                    <div class="flow-column">
+                        <div class="flow-column-header">Wins</div>
+                        <div class="node" style="background: rgba(39,174,95,0.15); border-color: #27ae5f;"><span class="type-label" style="color: #81c995;">WIN</span><div class="name">Pool Safe</div><div class="desc">1 connection per request. No contention.</div></div>
+                        <div class="node" style="background: rgba(39,174,95,0.15); border-color: #27ae5f;"><span class="type-label" style="color: #81c995;">WIN</span><div class="name">Static Lookups</div><div class="desc">Never-changing data replaced by in-code dict</div></div>
+                        <div class="node" style="background: rgba(39,174,95,0.15); border-color: #27ae5f;"><span class="type-label" style="color: #81c995;">WIN</span><div class="name">Early Release</div><div class="desc">Response built after session closes</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+</section>
+
+<div class="container">
+
+<!-- ============ STAGE 4: IMPLEMENTATION ============ -->
+<section>
+    <h2><span class="num">4</span> Implementation</h2>
+
+    <div class="prompt-box">"Continue with your recommendations."</div>
+
+    <h3>What Got Built</h3>
+
+    <div class="opt-card">
+        <h4>Killed a Duplicate Database Query <span class="badge badge-query">-1 QUERY</span></h4>
+        <p>The original code re-ran an identical filtered SELECT just to change the result ordering. Replaced with an in-memory sort. Saved one database round-trip per request.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>Pushed Application Filters into SQL <span class="badge badge-perf">90% FEWER ROWS</span></h4>
+        <p>Capacity ranges, category type, add-on filters &mdash; all happening in application code <em>after</em> fetching every row. Pushing them into the WHERE clause cut the result set by an order of magnitude.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>Holiday Short-Circuit <span class="badge badge-query">-5 TO -8 QUERIES</span></h4>
+        <p>The endpoint executed five separate batch queries and <em>then</em> checked if the date was a public holiday. On holidays, all that work was thrown away. A pre-check skipped the batch queries entirely when applicable.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>In-Process Configuration Cache <span class="badge badge-query">-1 QUERY/REQ</span></h4>
+        <p>Configuration data was being expanded on every single request. A 5-minute in-process cache eliminated that work.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>Optimized Inner-Loop Computation <span class="badge badge-perf">FASTER</span></h4>
+        <p>A nested loop with cubic complexity was rewritten using set membership checks. The complexity dropped to roughly linear in the input size.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>Removed Redundant Logging <span class="badge badge-io">-1500 I/O OPS</span></h4>
+        <p>The same data structure was being serialized to logs three times per item &mdash; and the endpoint processed up to 500 items per request. That meant 1,500+ log writes per request, each performing serialization on a large object. Cut to one log per item.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>Derived Data Instead of Re-Querying <span class="badge badge-query">-1 QUERY</span></h4>
+        <p>A separate database lookup was being made for data that was already present in a previous query's result set. Eliminated the round-trip.</p>
+    </div>
+</section>
+
+<!-- ============ STAGE 5: REVERT CYCLE ============ -->
+<section>
+    <h2><span class="num">5</span> The Revert Cycle</h2>
+    <p class="section-sub">When AI code breaks production &mdash; and how each failure taught the AI something it couldn't learn from reading code alone.</p>
+
+    <p>This was the most instructive part of the entire engagement. The AI produced correct, well-reasoned code that passed all syntax checks &mdash; and it still broke the application <strong>three times</strong>.</p>
+
+    <h3>Attempt 1: Full Deploy &rarr; Container Boot Crash</h3>
+    <p>The AI applied all optimizations at once. The container failed to boot. Standard library imports it had added were incompatible with the production runtime's cooperative scheduling model.</p>
+
+    <div class="prompt-box">"I'm getting following error and docker is not coming up"</div>
+
+    <p>The AI couldn't diagnose it &mdash; the real error was hidden above the pasted logs. Then came the critical prompt:</p>
+
+    <div class="prompt-box">"After reverting your changes, the build went through."</div>
+
+    <p>This single sentence told the AI: <strong>(a)</strong> the issue is definitely in its code, not the environment, and <strong>(b)</strong> it needs to isolate which change caused the crash.</p>
+
+    <h3>Attempt 2: Fewer New Imports &rarr; Still Crashed</h3>
+    <p>The AI removed the suspect import but kept other related ones. Before testing, upstream changes were merged in &mdash; so the new attempt was never tested in isolation.</p>
+
+    <h3>Attempt 3: Logic Fixes Only &rarr; Success</h3>
+
+    <div class="prompt-box">"Still getting the same error, can you revert all your changes?"</div>
+
+    <p>The AI reverted everything to the known-good baseline. Then reapplied <strong>only</strong> four small, surgical logic fixes &mdash; zero new imports, zero new module-level code. <span style="color: var(--green); font-weight: 600;">Build succeeded on the first try.</span></p>
+
+    <p>This established the core constraint: in this runtime environment, <em>any</em> new module-level code is suspect until proven safe in deployment.</p>
+
+    <h3>Attempt 4: Performance Optimizations, Reapplied Smartly</h3>
+    <p>With the constraint now understood, the AI rewrote all the performance optimizations to use <strong>zero new import lines</strong> &mdash; using stdlib modules already imported, skipping instrumentation that would have required new dependencies.</p>
+
+    <div class="prompt-box">"As this API is taking 10 to 12 seconds, I'm more interested in fixing performance and reducing response time below 1 second."</div>
+
+    <p>This reframed the AI from &ldquo;be cautious&rdquo; to &ldquo;be fast, within the constraints you've now learned.&rdquo;</p>
+
+    <h3>Attempt 5: Empty Response Bug &mdash; Edge Values</h3>
+
+    <div class="debug-card">
+        <h4>The Edge-Value Trap</h4>
+        <p>After the performance optimizations deployed, the API returned empty results for certain query parameter combinations. The original application-side filter treated a value of <code>0</code> as &ldquo;no filter applied&rdquo; because of language truthiness rules. The new database-side filter treated <code>0</code> as &ldquo;filter for the literal value zero,&rdquo; which matched nothing.</p>
+        <div class="prompt-box">"I'm getting this response... [pasted the empty JSON response and the exact query parameters]"</div>
+        <p style="color: var(--text);">Providing the exact failing input let the AI trace both code paths and find the semantic difference in one shot. <strong>One-line fix.</strong></p>
+    </div>
+
+    <div class="takeaway">
+        The AI didn't get it right on the first try &mdash; or the second, or the third. But each failure narrowed the constraints: no unsafe imports, no new module-level code, edge values that appear identical can mean opposite things in different filter implementations. By attempt 5, the AI had internalized every constraint and produced code that passed on first deploy.
+    </div>
+</section>
+
+<!-- ============ STAGE 6: SECOND API ============ -->
+<section>
+    <h2><span class="num">6</span> Second API &mdash; Proving the Playbook Scales</h2>
+    <p class="section-sub">After the first API, the same methodology was applied to a second endpoint &mdash; simpler parameters but far worse internals.</p>
+
+    <p>The AI found <strong>30&ndash;40 queries per request</strong> for just 10 items: three N+1 loops, five separate database sessions, and a function called N times with identical parameters.</p>
+
+    <h3>Three Rounds</h3>
+
+    <div class="opt-card">
+        <h4>Round 1: Batch the N+1 Queries <span class="badge badge-query">30 &rarr; 7 QUERIES</span></h4>
+        <p>Per-item queries replaced with batch queries. One batch function already existed in the codebase &mdash; it just wasn't wired up. Still 5 seconds.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>Round 2: Single DB Session <span class="badge badge-perf">5 SESSIONS &rarr; 1</span></h4>
+        <p>Three helper functions each opened their own database connection. Under a pool of 5, concurrent requests queued for connections. Inlined everything into one session. Down to ~2 seconds.</p>
+    </div>
+
+    <div class="opt-card">
+        <h4>Round 3: Eliminate Round-Trips <span class="badge badge-query">7 &rarr; ~5</span></h4>
+        <p>Static lookup instead of a query. Pre-filtered config. Released connection before response building. Down to ~1 second.</p>
+    </div>
+
+    <h3>Results</h3>
+    <table>
+        <thead>
+            <tr><th>Metric</th><th>Before</th><th>After</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>DB sessions per request</td><td>5</td><td style="color: var(--green);">1</td></tr>
+            <tr><td>Total queries (10 items)</td><td>30&ndash;40</td><td style="color: var(--green);">~5</td></tr>
+            <tr><td>N+1 query loops</td><td>3</td><td style="color: var(--green);">0</td></tr>
+            <tr><td>Implicit lazy loads</td><td>2&ndash;4 per parent</td><td style="color: var(--green);">0</td></tr>
+        </tbody>
+    </table>
+
+    <div class="takeaway">
+        The playbook &mdash; analyze, batch, inline, validate &mdash; transferred directly. What took a full day of discovery on the first API took under an hour on the second because the patterns were already learned.
+    </div>
+</section>
+
+<!-- ============ BEFORE VS AFTER ============ -->
+<section>
+    <h2>Before vs After &mdash; At a Glance</h2>
+
+    <div class="comparison">
+        <div class="comparison-card legacy">
+            <h3>🔴 API 2 (Legacy)</h3>
+            <div class="metric-row"><span class="metric-label">Response time</span><span class="metric-value">~10-12s</span></div>
+            <div class="metric-row"><span class="metric-label">DB sessions / request</span><span class="metric-value">5</span></div>
+            <div class="metric-row"><span class="metric-label">Total DB queries (10 items)</span><span class="metric-value">30-40</span></div>
+            <div class="metric-row"><span class="metric-label">N+1 query loops</span><span class="metric-value">3</span></div>
+            <div class="metric-row"><span class="metric-label">Lazy loads per parent</span><span class="metric-value">2-4</span></div>
+            <div class="metric-row"><span class="metric-label">Connection pool contention</span><span class="metric-value">High</span></div>
+            <div class="metric-row"><span class="metric-label">Python sort overhead</span><span class="metric-value">Yes</span></div>
+            <div class="metric-row"><span class="metric-label">Config DB hit</span><span class="metric-value">Every request</span></div>
+        </div>
+
+        <div class="comparison-card optimized">
+            <h3>🟢 API 2 (Optimized)</h3>
+            <div class="metric-row"><span class="metric-label">Response time</span><span class="metric-value">~1s</span></div>
+            <div class="metric-row"><span class="metric-label">DB sessions / request</span><span class="metric-value">1</span></div>
+            <div class="metric-row"><span class="metric-label">Total DB queries (10 items)</span><span class="metric-value">~5</span></div>
+            <div class="metric-row"><span class="metric-label">N+1 query loops</span><span class="metric-value">0</span></div>
+            <div class="metric-row"><span class="metric-label">Lazy loads per parent</span><span class="metric-value">0</span></div>
+            <div class="metric-row"><span class="metric-label">Connection pool contention</span><span class="metric-value">None</span></div>
+            <div class="metric-row"><span class="metric-label">Python sort overhead</span><span class="metric-value">No (SQL ORDER BY)</span></div>
+            <div class="metric-row"><span class="metric-label">Config DB hit</span><span class="metric-value">Cached 5 min</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ PROMPTS ============ -->
+<section>
+    <h2>The Prompts That Taught the AI the Most</h2>
+    <table>
+        <thead>
+            <tr><th>Prompt</th><th>What It Taught the AI</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><em>"After reverting your changes, the build went through"</em></td>
+                <td>The problem is in the code, not the environment. Isolate.</td>
+            </tr>
+            <tr>
+                <td><em>"Still getting the same error, can you revert all your changes"</em></td>
+                <td>Stop guessing. Go back to known-good. Re-approach incrementally.</td>
+            </tr>
+            <tr>
+                <td><em>"[exact failing input]"</em></td>
+                <td>Concrete reproduction lets the AI diagnose in one shot instead of guessing.</td>
+            </tr>
+            <tr>
+                <td><em>"As this API is taking 10 to 12 seconds, I'm more interested in fixing performance"</em></td>
+                <td>Reframe from &ldquo;be careful&rdquo; to &ldquo;be fast, within the constraints you've now learned.&rdquo;</td>
+            </tr>
+            <tr>
+                <td><em>"Now re-analyze with the pulled code"</em></td>
+                <td>After upstream changes, prior analysis is no longer valid. Start fresh.</td>
+            </tr>
+            <tr>
+                <td><em>"Can you cross-check if the response structure is the same and not changed?"</em></td>
+                <td>Every optimization is suspect until the contract is verified field by field.</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<!-- ============ ANTI-PATTERNS ============ -->
+<section>
+    <h2>Anti-Patterns to Avoid</h2>
+    <table>
+        <thead>
+            <tr><th>What Went Wrong</th><th>What to Do Instead</th></tr>
+        </thead>
+        <tbody>
+            <tr><td>Applied all optimizations at once</td><td>Ship one change at a time, verify each</td></tr>
+            <tr><td>Added new dependencies without testing in deployment</td><td>Test the minimal change in the actual deployment environment first</td></tr>
+            <tr><td>Assumed edge values would behave the same in both filter implementations</td><td>Check how the original code interprets every edge value</td></tr>
+            <tr><td>Got distracted by downstream symptom logs instead of finding the root error</td><td>Always grab the full error log before guessing</td></tr>
+        </tbody>
+    </table>
+</section>
+
+<!-- ============ LESSONS ============ -->
+<section>
+    <h2>Key Lessons</h2>
+    <div class="lesson-grid">
+        <div class="lesson-card">
+            <div class="num">1</div>
+            <h4>AI as an analyst, not just a coder</h4>
+            <p>The most valuable output wasn't the code. It was the systematic analysis that mapped twenty bottlenecks across multiple files in a single pass.</p>
+        </div>
+        <div class="lesson-card">
+            <div class="num">2</div>
+            <h4>Environment awareness matters</h4>
+            <p>The AI had to learn things it couldn't learn from reading code alone: which stdlib primitives are unsafe in the production runtime, that web framework default values don't protect against empty strings, that certain numeric edge values are treated as &ldquo;no filter&rdquo; by convention.</p>
+        </div>
+        <div class="lesson-card">
+            <div class="num">3</div>
+            <h4>Iterate in small, testable increments</h4>
+            <p>The big-bang approach failed. The surgical approach (small fixes with zero new imports) worked on first deploy. When the AI has earned a constraint the hard way, every subsequent change should respect it.</p>
+        </div>
+        <div class="lesson-card">
+            <div class="num">4</div>
+            <h4>Always verify the response contract</h4>
+            <p>Every optimization was audited against the original response shape. Performance work that breaks the API isn't a win &mdash; it's a regression with extra steps.</p>
+        </div>
+        <div class="lesson-card">
+            <div class="num">5</div>
+            <h4>The playbook transfers</h4>
+            <p>Same methodology, second API: under an hour instead of a full day. The real value of AI-assisted engineering compounds as patterns get reused.</p>
+        </div>
+        <div class="lesson-card">
+            <div class="num">6</div>
+            <h4>The biggest wins are often outside the code</h4>
+            <p>All the application-level optimizations together saved a few seconds. The remaining latency budget lives in database indexes and response caching. Sometimes the smartest engineering decision is recognizing where the real bottleneck lives.</p>
+        </div>
+    </div>
+</section>
+
+<!-- ============ CLOSING ============ -->
+<section style="border-bottom: none;">
+    <h2>What This Demonstrates About AI-Assisted Engineering</h2>
+    <div class="closing-card">
+        <p>Three things, mostly:</p>
+        <ol>
+            <li><strong>AI shortens the analysis phase dramatically.</strong> What used to be a multi-day profiling exercise became a multi-hour conversation.</li>
+            <li><strong>AI doesn't replace judgment &mdash; it amplifies it.</strong> Every revert was a moment of human judgment. The AI proposed, the human disposed.</li>
+            <li><strong>The prompt is the spec.</strong> Bad prompts produce bad code. Concrete, contextual, constrained prompts produce reasoning that holds up under production scrutiny.</li>
+        </ol>
+    </div>
+</section>
+
+</div>
+
+<div class="footer">
+    2 APIs optimized &bull; 40 queries &rarr; 5 &bull; 5 sessions &rarr; 1 &bull; Every failure made the next attempt smarter
+</div>
+
+<script>
+function showTab(event, tabId) {
+    const wrapper = event.target.closest('.arch-wrapper');
+    wrapper.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    wrapper.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById(tabId).classList.add('active');
+}
+</script>
+
+</body>
+</html>
